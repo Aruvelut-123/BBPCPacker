@@ -1,0 +1,126 @@
+name: Pack and Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      game_version:
+        description: '目标游戏版本（例如 0.14.x）'
+        required: true
+        type: string
+        default: '0.14.x'
+      pack_version:
+        description: '汉化包版本（例如 1.18.9）'
+        required: true
+        type: string
+      update_log:
+        description: '更新日志（单行输入；换行请写字面量 \n；长日志请改用 update_log_file）'
+        required: false
+        type: string
+        default: ''
+      update_log_file:
+        description: '可选：仓库内更新日志文件路径（例如 changelog.md），填写后优先于 update_log'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pack-and-release
+  cancel-in-progress: false
+
+jobs:
+  pack_and_release:
+    name: Build packages and publish release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Prepare update log
+        env:
+          PACK_VERSION: ${{ inputs.pack_version }}
+          UPDATE_LOG: ${{ inputs.update_log }}
+          UPDATE_LOG_FILE: ${{ inputs.update_log_file }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          repo_root = Path.cwd().resolve()
+          pack_version = os.environ["PACK_VERSION"].strip()
+          update_log_file = os.environ.get("UPDATE_LOG_FILE", "").strip()
+          update_log = os.environ.get("UPDATE_LOG", "")
+
+          if update_log_file:
+              log_path = Path(update_log_file).expanduser()
+              if not log_path.is_absolute():
+                  log_path = repo_root / log_path
+              log_path = log_path.resolve()
+              try:
+                  log_path.relative_to(repo_root)
+              except ValueError:
+                  raise SystemExit(f"update_log_file 必须位于仓库目录内: {update_log_file}")
+              if not log_path.is_file():
+                  raise SystemExit(f"找不到更新日志文件: {update_log_file}")
+              text = log_path.read_text(encoding="utf-8")
+          else:
+              # GitHub Actions 网页的单行输入框无法直接换行，这里把字面量 \n 转换回换行
+              text = update_log.replace("\\n", "\n")
+
+          text = text.strip()
+          if not text:
+              text = f"- 更新至 v{pack_version}"
+
+          (repo_root / "update_log.txt").write_text(text + "\n", encoding="utf-8")
+          print("===== Release Body / 更新日志 =====")
+          print(text)
+          print("==================================")
+          PY
+
+      - name: Build packages
+        env:
+          GAME_VERSION: ${{ inputs.game_version }}
+          PACK_VERSION: ${{ inputs.pack_version }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          chmod +x build.sh
+          ./build.sh \
+            --game-version "${GAME_VERSION}" \
+            --pack-version "${PACK_VERSION}" \
+            --update-log-file update_log.txt \
+            --clean-tmp
+
+      - name: Create Release and upload archives
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GAME_VERSION: ${{ inputs.game_version }}
+          PACK_VERSION: ${{ inputs.pack_version }}
+        run: |
+          set -euo pipefail
+          TAG="v${PACK_VERSION}"
+          PREFIX="BB+ ${GAME_VERSION} v${PACK_VERSION}"
+
+          for kind in MINI FULL MOD; do
+            archive="${PREFIX} [${kind}].zip"
+            if [ ! -f "${archive}" ]; then
+              echo "::error::找不到构建产物: ${archive}"
+              exit 1
+            fi
+          done
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "::error::Release ${TAG} 已存在，请更换 pack_version 或先删除旧 Release"
+            exit 1
+          fi
+
+          gh release create "${TAG}" \
+            "${PREFIX} [MINI].zip" \
+            "${PREFIX} [FULL].zip" \
+            "${PREFIX} [MOD].zip" \
+            --title "BB+ ${GAME_VERSION} v${PACK_VERSION}" \
+            --notes-file update_log.txt
