@@ -77,6 +77,67 @@ def make_slug(text: str) -> str:
     return slug[:48]
 
 
+def _items_object_spans(text: str, start: int) -> list[tuple[int, int]]:
+    """扫描 items 数组内每个顶层 JSON 对象的字符区间 (start, end)。"""
+    spans: list[tuple[int, int]] = []
+    index = start
+    length = len(text)
+    in_string = False
+    escaped = False
+    square_depth = 0
+    curly_depth = 0
+    object_start: int | None = None
+    while index < length:
+        char = text[index]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+        else:
+            if char == '"':
+                in_string = True
+            elif char == "[":
+                square_depth += 1
+            elif char == "]":
+                if square_depth == 0:
+                    break
+                square_depth -= 1
+            elif char == "{":
+                if square_depth == 0 and curly_depth == 0:
+                    object_start = index
+                if object_start is not None:
+                    curly_depth += 1
+            elif char == "}":
+                if object_start is not None:
+                    curly_depth -= 1
+                    if curly_depth == 0:
+                        spans.append((object_start, index + 1))
+                        object_start = None
+        index += 1
+    return spans
+
+
+def bump_version_in_text(text: str, index: int, new_version: str) -> str:
+    """仅替换 versions.json 指定组件对象的 version 字符串，保留其余格式。"""
+    items_match = re.search(r'"items"\s*:\s*\[', text)
+    if not items_match:
+        raise ValueError("versions.json 中找不到 items 数组")
+    spans = _items_object_spans(text, items_match.end())
+    if not 0 <= index < len(spans):
+        raise ValueError(f"versions.json 中找不到第 {index} 个组件")
+    start, end = spans[index]
+    block = text[start:end]
+    pattern = re.compile(r'("version"\s*:\s*)"(?:[^"\\]|\\.)*"')
+    encoded = json.dumps(new_version, ensure_ascii=False)
+    new_block, count = pattern.subn(lambda m: m.group(1) + encoded, block, count=1)
+    if count != 1:
+        raise ValueError(f"versions.json 第 {index} 个组件缺少 version 字段")
+    return text[:start] + new_block + text[end:]
+
+
 # ---------------------------------------------------------------------------
 # GitHub / GameBanana 最新版本查询
 # ---------------------------------------------------------------------------
@@ -722,19 +783,20 @@ def publish_update(
 
     pushed = False
     try:
-        data = json.loads(versions_file.read_text(encoding="utf-8"))
+        original_text = versions_file.read_bytes().decode("utf-8")
+        data = json.loads(original_text)
         components = data.get("items")
         if not isinstance(components, list):
             raise ValueError("versions.json 缺少 items 数组")
         component = components[index]
         if not isinstance(component, dict):
             raise ValueError(f"versions.json items[{index}] 不是对象")
+        updated_text = bump_version_in_text(original_text, index, new_version)
+        updated_data = json.loads(updated_text)
         component["version"] = new_version
-        versions_file.write_text(
-            json.dumps(data, indent=4, ensure_ascii=False) + "\n",
-            encoding="utf-8",
-            newline="\n",
-        )
+        if updated_data != data:
+            raise ValueError("versions.json 更新结果校验失败")
+        versions_file.write_bytes(updated_text.encode("utf-8"))
         try:
             git_path = versions_file.resolve().relative_to(ROOT.resolve()).as_posix()
         except ValueError:
