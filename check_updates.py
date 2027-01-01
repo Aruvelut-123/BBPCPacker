@@ -4,10 +4,11 @@
 发现有新版本的组件时：
 1. 下载旧版本与新版本文件（压缩包会解压），逐一比较其中的文本文件并生成 unified diff；
    二进制文件、新增文件、删除文件只记录路径与变更状态
-2. 仅修改 versions.json 中该组件的 ``version`` 字段
+2. 仅修改 versions.json 中该组件的 ``version`` 与 ``files`` 文件名键
 3. 自动提交并推送到新分支，再用 gh 创建 PR
    PR 标题：``<组件名> 从 <旧版本> 更新到 <新版本>``
    PR 正文：更新日志（若有）+ 文件差异（若有）
+4. 另外检查仓库 submodule 是否有更新，有则直接提交并推送到 main
 
 用法：
     python3 check_updates.py                 # 检查全部组件，自动推分支并创建 PR
@@ -120,8 +121,13 @@ def _items_object_spans(text: str, start: int) -> list[tuple[int, int]]:
     return spans
 
 
-def bump_version_in_text(text: str, index: int, new_version: str) -> str:
-    """仅替换 versions.json 指定组件对象的 version 字符串，保留其余格式。"""
+def update_component_in_text(
+    text: str,
+    index: int,
+    new_version: str,
+    renamed_files: dict[str, str] | None = None,
+) -> str:
+    """仅更新指定组件对象的 version 与 files 中的文件名键，保留其余格式。"""
     items_match = re.search(r'"items"\s*:\s*\[', text)
     if not items_match:
         raise ValueError("versions.json 中找不到 items 数组")
@@ -135,6 +141,22 @@ def bump_version_in_text(text: str, index: int, new_version: str) -> str:
     new_block, count = pattern.subn(lambda m: m.group(1) + encoded, block, count=1)
     if count != 1:
         raise ValueError(f"versions.json 第 {index} 个组件缺少 version 字段")
+
+    for old_key, new_key in (renamed_files or {}).items():
+        if old_key == new_key:
+            continue
+        old_encoded = json.dumps(old_key, ensure_ascii=False)
+        new_encoded = json.dumps(new_key, ensure_ascii=False)
+        key_pattern = re.compile(re.escape(old_encoded) + r'(\s*:)')
+        new_block, key_count = key_pattern.subn(
+            lambda m, encoded_key=new_encoded: encoded_key + m.group(1),
+            new_block,
+            count=1,
+        )
+        if key_count != 1:
+            raise ValueError(
+                f"versions.json 第 {index} 个组件中找不到文件键 {old_key!r}"
+            )
     return text[:start] + new_block + text[end:]
 
 
@@ -480,6 +502,7 @@ def compare_asset_pair(
     work_dir: Path,
     collector: DiffCollector,
     warnings: list[str],
+    zip_tree_label: str = "",
 ) -> None:
     work_dir.mkdir(parents=True, exist_ok=True)
     old_safe = safe_filename(old_name)
@@ -494,7 +517,6 @@ def compare_asset_pair(
         warnings.append(f"下载 `{old_name}` / `{new_name}` 失败，跳过文件比较: {err}")
         return
 
-    asset_label = old_name if old_name == new_name else f"{old_name} → {new_name}"
     if is_zipped:
         old_extract = work_dir / "old_extracted"
         new_extract = work_dir / "new_extracted"
@@ -502,10 +524,12 @@ def compare_asset_pair(
             packer.extract_archive(old_path, old_extract, layers)
             packer.extract_archive(new_path, new_extract, layers)
         except Exception as err:  # noqa: BLE001
-            warnings.append(f"解压 `{asset_label}` 失败，跳过文件比较: {err}")
+            warnings.append(f"解压 `{new_name}` 失败，跳过文件比较: {err}")
             return
-        compare_trees(old_extract, new_extract, asset_label, collector)
+        # 压缩包自身的文件名差异已在 versions.json 的 files 键中更新，这里只比较内部文件
+        compare_trees(old_extract, new_extract, zip_tree_label, collector)
     else:
+        asset_label = old_name if old_name == new_name else f"{old_name} → {new_name}"
         compare_file_pair(old_path, new_path, asset_label, collector)
 
 
@@ -522,7 +546,7 @@ def compare_component(
     work_root: Path,
     github_releases: list[dict[str, Any]] | None = None,
     gb_files: list[dict[str, Any]] | None = None,
-) -> tuple[str, DiffCollector, list[str]]:
+) -> tuple[str, DiffCollector, list[str], dict[str, str]]:
     files_map = item.get("files") or {}
     if not isinstance(files_map, dict):
         raise ValueError("组件缺少有效的 files 映射")
@@ -532,6 +556,10 @@ def compare_component(
     collector = DiffCollector()
     warnings: list[str] = []
     changelog = ""
+    renamed_files: dict[str, str] = {}
+    zipped_assets_count = sum(
+        1 for entry in files_map.values() if isinstance(entry, list) and entry
+    )
 
     if "repo" in item:
         repo = str(item["repo"])
@@ -547,6 +575,10 @@ def compare_component(
         for index, (req_name, _dest_list) in enumerate(files_map.items()):
             old_asset = find_github_asset_by_name(old_release, req_name)
             new_asset = match_github_asset(req_name, old_version, new_version, new_release)
+            if new_asset is not None:
+                new_asset_name = str(new_asset["name"])
+                if new_asset_name != req_name:
+                    renamed_files[req_name] = new_asset_name
             if old_asset is None:
                 warnings.append(f"旧版本 release 中未找到 `{req_name}`，跳过比较")
                 continue
@@ -565,6 +597,9 @@ def compare_component(
                 work_dir=work_root / f"file-{index}",
                 collector=collector,
                 warnings=warnings,
+                zip_tree_label=(
+                    str(new_asset["name"]) if is_zipped and zipped_assets_count > 1 else ""
+                ),
             )
     elif "gb_id" in item:
         gb_id = int(item["gb_id"])
@@ -585,6 +620,10 @@ def compare_component(
         for index, (req_name, _dest_list) in enumerate(files_map.items()):
             old_entry = pick_gb_file_for_version(files, req_name, old_version)
             new_entry = pick_gb_file_for_version(files, req_name, new_version)
+            if new_entry is not None:
+                new_file_name = str(new_entry["_sFile"])
+                if new_file_name != req_name:
+                    renamed_files[req_name] = new_file_name
             if old_entry is None:
                 warnings.append(
                     f"GameBanana 上未找到旧版本 `{old_version}` 对应文件 `{req_name}`，跳过比较"
@@ -609,11 +648,14 @@ def compare_component(
                 work_dir=work_root / f"file-{index}",
                 collector=collector,
                 warnings=warnings,
+                zip_tree_label=(
+                    str(new_entry["_sFile"]) if is_zipped and zipped_assets_count > 1 else ""
+                ),
             )
     else:
         raise ValueError(f"{item.get('name', '未命名组件')} 既没有 repo 也没有 gb_id")
 
-    return changelog, collector, warnings
+    return changelog, collector, warnings, renamed_files
 
 
 def truncate_text(text: str, limit: int, notice: str) -> str:
@@ -767,6 +809,7 @@ def publish_update(
     base_branch: str,
     *,
     skip_pr: bool,
+    renamed_files: dict[str, str] | None = None,
 ) -> None:
     name = str(item.get("name", f"item-{index}"))
     branch = f"update/{make_slug(name)}-{make_slug(new_version)}"
@@ -783,6 +826,7 @@ def publish_update(
 
     pushed = False
     try:
+        renamed_files = renamed_files or {}
         original_text = versions_file.read_bytes().decode("utf-8")
         data = json.loads(original_text)
         components = data.get("items")
@@ -791,9 +835,28 @@ def publish_update(
         component = components[index]
         if not isinstance(component, dict):
             raise ValueError(f"versions.json items[{index}] 不是对象")
-        updated_text = bump_version_in_text(original_text, index, new_version)
+        files = component.get("files")
+        if renamed_files:
+            if not isinstance(files, dict):
+                raise ValueError(f"versions.json 组件 {index} 缺少 files 对象")
+            for old_key in renamed_files:
+                if old_key not in files:
+                    raise ValueError(
+                        f"versions.json 组件 {index} 的 files 中找不到旧文件名 {old_key!r}"
+                    )
+        updated_text = update_component_in_text(
+            original_text, index, new_version, renamed_files
+        )
         updated_data = json.loads(updated_text)
         component["version"] = new_version
+        if isinstance(files, dict):
+            new_files: dict[str, Any] = {}
+            for old_key, value in files.items():
+                new_key = renamed_files.get(old_key, old_key)
+                if new_key in new_files:
+                    raise ValueError(f"文件名更新后出现重复键: {new_key!r}")
+                new_files[new_key] = value
+            component["files"] = new_files
         if updated_data != data:
             raise ValueError("versions.json 更新结果校验失败")
         versions_file.write_bytes(updated_text.encode("utf-8"))
@@ -860,6 +923,71 @@ def publish_update(
             pass
 
 
+def list_submodules() -> list[tuple[str, str]]:
+    """返回 .gitmodules 中声明的 (name, path) 列表。"""
+    if not (ROOT / ".gitmodules").is_file():
+        return []
+    result = run_git(
+        ["config", "--file", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$"],
+        check=False,
+    )
+    if result.returncode != 0:
+        return []
+    submodules: list[tuple[str, str]] = []
+    for line in result.stdout.splitlines():
+        parts = line.strip().split(None, 1)
+        if len(parts) != 2:
+            continue
+        key, path = parts
+        if key.startswith("submodule.") and key.endswith(".path"):
+            name = key[len("submodule."):-len(".path")]
+            submodules.append((name, path.strip()))
+    return submodules
+
+
+def update_submodules() -> None:
+    """检查并自动更新 submodule，有变化时直接提交并推送到 main。"""
+    print("\n=== 检查 submodule 更新 ===")
+    submodules = list_submodules()
+    if not submodules:
+        print("  仓库中没有配置 submodule，跳过")
+        return
+    branch_name = current_branch()
+    if branch_name != "main":
+        print(f"  当前分支为 {branch_name}，非 main，跳过 submodule 自动更新")
+        return
+
+    updated: list[tuple[str, str, str]] = []
+    for _name, path in submodules:
+        old_result = run_git(["rev-parse", f"HEAD:{path}"], check=False)
+        old_sha = old_result.stdout.strip() if old_result.returncode == 0 else ""
+        # 使用 submodule 远端默认分支的最新提交（可用 .gitmodules 里的 branch 覆盖）
+        update_result = run_git(
+            ["submodule", "update", "--remote", "--", path], check=False
+        )
+        if update_result.returncode != 0:
+            detail = update_result.stderr.strip() or update_result.stdout.strip()
+            raise RuntimeError(f"更新 submodule {path} 失败: {detail}")
+        new_result = run_git(["-C", path, "rev-parse", "HEAD"], check=False)
+        new_sha = new_result.stdout.strip() if new_result.returncode == 0 else ""
+        if not new_sha:
+            raise RuntimeError(f"无法读取 submodule {path} 的当前提交")
+        if new_sha != old_sha:
+            run_git(["add", "--", path])
+            updated.append((path, old_sha, new_sha))
+            print(f"  {path}: {old_sha[:7] if old_sha else '?'} -> {new_sha[:7]}")
+
+    if not updated:
+        print("  所有 submodule 已是最新")
+        return
+
+    paths_text = ", ".join(path for path, _, _ in updated)
+    commit_message = f"chore: update submodules ({paths_text})"
+    run_git(["commit", "-m", commit_message])
+    run_git(["push", "origin", "main"])
+    print(f"  已直接提交并推送到 main: {commit_message}")
+
+
 # ---------------------------------------------------------------------------
 # 主流程
 # ---------------------------------------------------------------------------
@@ -888,6 +1016,11 @@ def parse_args() -> argparse.Namespace:
         help="推送分支与提交，但不执行 gh pr create（调试用）",
     )
     parser.add_argument(
+        "--skip-submodules",
+        action="store_true",
+        help="跳过 submodule 更新检查与自动推送 main",
+    )
+    parser.add_argument(
         "--report-dir",
         type=Path,
         default=None,
@@ -914,6 +1047,17 @@ def main() -> int:
     base_branch = current_branch()
     failures: list[str] = []
     updated_count = 0
+
+    if args.skip_submodules or args.dry_run or args.only:
+        reason = "--dry-run" if args.dry_run else ("--only" if args.only else "--skip-submodules")
+        print(f"\n=== 检查 submodule 更新 ===\n  已指定 {reason}，跳过")
+    else:
+        try:
+            update_submodules()
+        except Exception as err:  # noqa: BLE001
+            traceback.print_exc()
+            failures.append(f"submodule 自动更新: {err}")
+            print(f"  [失败] submodule 自动更新: {err}")
 
     with tempfile.TemporaryDirectory(prefix="bbpc-check-") as tmp_name:
         work_root = Path(tmp_name)
@@ -957,7 +1101,7 @@ def main() -> int:
 
                 component_dir = work_root / f"component-{index}"
                 component_dir.mkdir(parents=True, exist_ok=True)
-                changelog, collector, warnings = compare_component(
+                changelog, collector, warnings, renamed_files = compare_component(
                     item,
                     current_version,
                     latest_version,
@@ -1004,6 +1148,7 @@ def main() -> int:
                     component_dir,
                     base_branch,
                     skip_pr=args.skip_pr,
+                    renamed_files=renamed_files,
                 )
             except Exception as err:  # noqa: BLE001
                 traceback.print_exc()
