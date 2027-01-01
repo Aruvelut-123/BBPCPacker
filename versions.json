@@ -1,0 +1,161 @@
+{
+    "items": [
+        {
+            "name": "Universal Installer",
+            "repo": "Aruvelut-123/Universal_Installer",
+            "version": "3.2.1",
+            "is_zipped": false,
+            "files": {
+                "main.exe": [".\\main.exe"],
+                "main.bin": [".\\main.bin"],
+                "macos.zip": [".\\macos.zip"],
+                "uninstall-windows-x86.exe": [".\\pack\\uninstall-windows-x86.exe"],
+                "uninstall-linux-x86.bin": [".\\pack\\uninstall-linux-x86.bin"],
+                "uninstall-macos.zip": [".\\pack\\uninstall-macos.zip"]
+            }
+        },
+        {
+            "name": "Baldi's Basics Plus Chinese Mod",
+            "repo": "Aruvelut-123/Baldi-s-Basics-Plus-Chinese-Mod",
+            "version": "v1.4.2.3",
+            "is_zipped": false,
+            "files": {
+                "BBPC.dll": [".\\pack\\BBPC\\BepInEx\\plugins\\BBPC.dll", ".\\MOD\\BepInEx\\plugins\\BBPC.dll"],
+                "BBPCUpdatePatcher.dll": [".\\pack\\BBPC\\BepInEx\\patchers\\BBPCUpdatePatcher.dll", ".\\MOD\\BepInEx\\patchers\\BBPCUpdatePatcher.dll"]
+            }
+        },
+        {
+            "name": "BepInEx",
+            "repo": "BepInEx/BepInEx",
+            "version": "v5.4.23.6",
+            "is_zipped": true,
+            "files": {
+                "BepInEx_win_x86_5.4.23.6.zip": [".\\pack\\WINBepInEx86\\"],
+                "BepInEx_win_x64_5.4.23.6.zip": [".\\pack\\WINBepInEx64\\"],
+                "BepInEx_linux_x86_5.4.23.6.zip": [".\\pack\\LINUXBepInEx86\\"],
+                "BepInEx_linux_x64_5.4.23.6.zip": [".\\pack\\LINUXBepInEx64\\"],
+                "BepInEx_macos_universal_5.4.23.6.zip": [".\\pack\\MACBepInEx\\"]
+            }
+        },
+        {
+            "name": "Baldi's Basics Plus Dev API",
+            "gb_id": 383711,
+            "version": "11.3.0.2",
+            "is_zipped": true,
+            "files": {
+                "api_v11302_a20f9.zip": [".\\pack\\BBDevAPI\\"]
+            }
+        },
+        {
+            "name": "Carnival Pack",
+            "gb_id": 499834,
+            "version": "3.1.1.0",
+            "is_zipped": true,
+            "files": {
+                "carnivalpack_3110.zip": [".\\pack\\CarnivalPack\\"]
+            }
+        },
+        {
+            "name": "Baldi's Basics Plus Level Loader System",
+            "gb_id": 617565,
+            "version": "1.12.3.3",
+            "is_zipped": true,
+            "files": {
+                "levelloader_1_12_33.zip": [".\\pack\\LevelLoader\\"]
+            }
+        },
+        {
+            "name": "Plus Level Studio (BETA)",
+            "gb_id": 617567,
+            "version": "1.8.5.2",
+            "is_zipped": true,
+            "files": {
+                "levelstudio_1852.zip": [".\\pack\\LevelEditor\\"]
+            }
+        },
+        {
+            "name": "Micro Events!",
+            "gb_id": 634459,
+            "version": "2.3",
+            "is_zipped": true,
+            "layers": 2,
+            "files": {
+                "microeventsminiupdate2.zip": [".\\pack\\MicroEvents\\"]
+            }
+        },
+        {
+            "name": "ModdedModesAPI",
+            "gb_id": 567995,
+            "version": "1.0.3",
+            "is_zipped": true,
+            "files": {
+                "moddedmodesapi_0694f.zip": [".\\pack\\MMAPI\\"]
+            }
+        },
+        {
+            "name": "Modifiers Disaster! Plus",
+            "gb_id": 655346,
+            "version": "1.5.1",
+            "is_zipped": true,
+            "layers": 1,
+            "files": {
+                "modifiersdisasterplus151.zip": [".\\pack\\Modifiers\\"]
+            }
+        },
+        {
+            "name": "Mrs. Pomp Class!",
+            "gb_id": 695607,
+            "version": "1.1",
+            "is_zipped": true,
+            "files": {
+                "bitch0146.zip": [".\\pack\\MPC\\"]
+            }
+        },
+        {
+            "name": "NULL STYLE IN BB+",
+            "gb_id": 644755,
+            "version": "1.5.0",
+            "is_zipped": true,
+            "files": {
+                "nullstyleinbbplus-rewritedd.zip": [".\\pack\\NULLStyle\\"]
+            }
+        },
+        {
+            "name": "PixelInternalAPI",
+            "repo": "PixelGuy123/PixelInternalAPI",
+            "version": "1.2.7.1",
+            "is_zipped": true,
+            "files": {
+                "internalapi.zip": [".\\pack\\PIAPI\\"]
+            }
+        },
+        {
+            "name": "PineDebug",
+            "gb_id": 542418,
+            "version": "0.3.7",
+            "is_zipped": true,
+            "files": {
+                "pinedebug_beta_12-03-2026.7z": [".\\pack\\PineDebug\\"]
+            }
+        },
+        {
+            "name": "Quality Of Plus",
+            "gb_id": 614400,
+            "version": "2.0.1",
+            "is_zipped": true,
+            "files": {
+                "mod_f7fe2.zip": [".\\pack\\QOP\\"]
+            }
+        },
+        {
+            "name": "BB+ Texture Packs",
+            "gb_id": 482089,
+            "version": "3.3.0.3",
+            "is_zipped": true,
+            "layers": 1,
+            "files": {
+                "texturepacks_3303.zipp": [".\\pack\\TexturePack\\"]
+            }
+        }
+    ]
+}
