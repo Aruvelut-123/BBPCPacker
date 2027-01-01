@@ -124,10 +124,10 @@
         {
             "name": "ModdedModesAPI",
             "gb_id": 567995,
-            "version": "1.0.2",
+            "version": "1.0.3",
             "is_zipped": true,
             "files": {
-                "moddedmodesapi_86a77.zip": [
+                "moddedmodesapi_0694f.zip": [
                     ".\\pack\\MMAPI\\"
                 ]
             }
