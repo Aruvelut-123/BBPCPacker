@@ -6,12 +6,24 @@
             "version": "3.2.1",
             "is_zipped": false,
             "files": {
-                "main.exe": [".\\main.exe"],
-                "main.bin": [".\\main.bin"],
-                "macos.zip": [".\\macos.zip"],
-                "uninstall-windows-x86.exe": [".\\pack\\uninstall-windows-x86.exe"],
-                "uninstall-linux-x86.bin": [".\\pack\\uninstall-linux-x86.bin"],
-                "uninstall-macos.zip": [".\\pack\\uninstall-macos.zip"]
+                "main.exe": [
+                    ".\\main.exe"
+                ],
+                "main.bin": [
+                    ".\\main.bin"
+                ],
+                "macos.zip": [
+                    ".\\macos.zip"
+                ],
+                "uninstall-windows-x86.exe": [
+                    ".\\pack\\uninstall-windows-x86.exe"
+                ],
+                "uninstall-linux-x86.bin": [
+                    ".\\pack\\uninstall-linux-x86.bin"
+                ],
+                "uninstall-macos.zip": [
+                    ".\\pack\\uninstall-macos.zip"
+                ]
             }
         },
         {
@@ -20,8 +32,14 @@
             "version": "v1.4.2.3",
             "is_zipped": false,
             "files": {
-                "BBPC.dll": [".\\pack\\BBPC\\BepInEx\\plugins\\BBPC.dll", ".\\MOD\\BepInEx\\plugins\\BBPC.dll"],
-                "BBPCUpdatePatcher.dll": [".\\pack\\BBPC\\BepInEx\\patchers\\BBPCUpdatePatcher.dll", ".\\MOD\\BepInEx\\patchers\\BBPCUpdatePatcher.dll"]
+                "BBPC.dll": [
+                    ".\\pack\\BBPC\\BepInEx\\plugins\\BBPC.dll",
+                    ".\\MOD\\BepInEx\\plugins\\BBPC.dll"
+                ],
+                "BBPCUpdatePatcher.dll": [
+                    ".\\pack\\BBPC\\BepInEx\\patchers\\BBPCUpdatePatcher.dll",
+                    ".\\MOD\\BepInEx\\patchers\\BBPCUpdatePatcher.dll"
+                ]
             }
         },
         {
@@ -30,11 +48,21 @@
             "version": "v5.4.23.6",
             "is_zipped": true,
             "files": {
-                "BepInEx_win_x86_5.4.23.6.zip": [".\\pack\\WINBepInEx86\\"],
-                "BepInEx_win_x64_5.4.23.6.zip": [".\\pack\\WINBepInEx64\\"],
-                "BepInEx_linux_x86_5.4.23.6.zip": [".\\pack\\LINUXBepInEx86\\"],
-                "BepInEx_linux_x64_5.4.23.6.zip": [".\\pack\\LINUXBepInEx64\\"],
-                "BepInEx_macos_universal_5.4.23.6.zip": [".\\pack\\MACBepInEx\\"]
+                "BepInEx_win_x86_5.4.23.6.zip": [
+                    ".\\pack\\WINBepInEx86\\"
+                ],
+                "BepInEx_win_x64_5.4.23.6.zip": [
+                    ".\\pack\\WINBepInEx64\\"
+                ],
+                "BepInEx_linux_x86_5.4.23.6.zip": [
+                    ".\\pack\\LINUXBepInEx86\\"
+                ],
+                "BepInEx_linux_x64_5.4.23.6.zip": [
+                    ".\\pack\\LINUXBepInEx64\\"
+                ],
+                "BepInEx_macos_universal_5.4.23.6.zip": [
+                    ".\\pack\\MACBepInEx\\"
+                ]
             }
         },
         {
@@ -43,7 +71,9 @@
             "version": "11.3.0.2",
             "is_zipped": true,
             "files": {
-                "api_v11302_a20f9.zip": [".\\pack\\BBDevAPI\\"]
+                "api_v11302_a20f9.zip": [
+                    ".\\pack\\BBDevAPI\\"
+                ]
             }
         },
         {
@@ -52,7 +82,9 @@
             "version": "3.1.1.0",
             "is_zipped": true,
             "files": {
-                "carnivalpack_3110.zip": [".\\pack\\CarnivalPack\\"]
+                "carnivalpack_3110.zip": [
+                    ".\\pack\\CarnivalPack\\"
+                ]
             }
         },
         {
@@ -61,7 +93,9 @@
             "version": "1.12.3.3",
             "is_zipped": true,
             "files": {
-                "levelloader_1_12_33.zip": [".\\pack\\LevelLoader\\"]
+                "levelloader_1_12_33.zip": [
+                    ".\\pack\\LevelLoader\\"
+                ]
             }
         },
         {
@@ -70,7 +104,9 @@
             "version": "1.8.5.2",
             "is_zipped": true,
             "files": {
-                "levelstudio_1852.zip": [".\\pack\\LevelEditor\\"]
+                "levelstudio_1852.zip": [
+                    ".\\pack\\LevelEditor\\"
+                ]
             }
         },
         {
@@ -80,16 +116,20 @@
             "is_zipped": true,
             "layers": 2,
             "files": {
-                "microeventsminiupdate2.zip": [".\\pack\\MicroEvents\\"]
+                "microeventsminiupdate2.zip": [
+                    ".\\pack\\MicroEvents\\"
+                ]
             }
         },
         {
             "name": "ModdedModesAPI",
             "gb_id": 567995,
-            "version": "1.0.3",
+            "version": "1.0.2",
             "is_zipped": true,
             "files": {
-                "moddedmodesapi_0694f.zip": [".\\pack\\MMAPI\\"]
+                "moddedmodesapi_86a77.zip": [
+                    ".\\pack\\MMAPI\\"
+                ]
             }
         },
         {
@@ -99,7 +139,9 @@
             "is_zipped": true,
             "layers": 1,
             "files": {
-                "modifiersdisasterplus151.zip": [".\\pack\\Modifiers\\"]
+                "modifiersdisasterplus151.zip": [
+                    ".\\pack\\Modifiers\\"
+                ]
             }
         },
         {
@@ -108,7 +150,9 @@
             "version": "1.1",
             "is_zipped": true,
             "files": {
-                "bitch0146.zip": [".\\pack\\MPC\\"]
+                "bitch0146.zip": [
+                    ".\\pack\\MPC\\"
+                ]
             }
         },
         {
@@ -117,7 +161,9 @@
             "version": "1.5.0",
             "is_zipped": true,
             "files": {
-                "nullstyleinbbplus-rewritedd.zip": [".\\pack\\NULLStyle\\"]
+                "nullstyleinbbplus-rewritedd.zip": [
+                    ".\\pack\\NULLStyle\\"
+                ]
             }
         },
         {
@@ -126,7 +172,9 @@
             "version": "1.2.7.1",
             "is_zipped": true,
             "files": {
-                "internalapi.zip": [".\\pack\\PIAPI\\"]
+                "internalapi.zip": [
+                    ".\\pack\\PIAPI\\"
+                ]
             }
         },
         {
@@ -135,7 +183,9 @@
             "version": "0.3.7",
             "is_zipped": true,
             "files": {
-                "pinedebug_beta_12-03-2026.7z": [".\\pack\\PineDebug\\"]
+                "pinedebug_beta_12-03-2026.7z": [
+                    ".\\pack\\PineDebug\\"
+                ]
             }
         },
         {
@@ -144,7 +194,9 @@
             "version": "2.0.1",
             "is_zipped": true,
             "files": {
-                "mod_f7fe2.zip": [".\\pack\\QOP\\"]
+                "mod_f7fe2.zip": [
+                    ".\\pack\\QOP\\"
+                ]
             }
         },
         {
@@ -154,7 +206,9 @@
             "is_zipped": true,
             "layers": 1,
             "files": {
-                "texturepacks_3303.zipp": [".\\pack\\TexturePack\\"]
+                "texturepacks_3303.zipp": [
+                    ".\\pack\\TexturePack\\"
+                ]
             }
         }
     ]
