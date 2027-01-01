@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import hashlib
+import html
 import json
 import os
 import re
@@ -31,6 +32,7 @@ import tempfile
 import traceback
 import urllib.error
 import urllib.parse
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -283,6 +285,151 @@ def fetch_gamebanana_files(gb_id: int) -> list[dict[str, Any]]:
     if not isinstance(files, list):
         raise ValueError(f"GameBanana Mod {gb_id} 的 _aFiles 返回格式异常")
     return [entry for entry in files if isinstance(entry, dict)]
+
+
+def fetch_gamebanana_updates(gb_id: int, *, max_pages: int = 5) -> list[dict[str, Any]]:
+    """通过 apiv11 获取 Mod 的真实 Update 更新记录（新的在前）。"""
+    records: list[dict[str, Any]] = []
+    for page in range(1, max_pages + 1):
+        try:
+            data = packer.fetch_json(
+                f"https://gamebanana.com/apiv11/Mod/{int(gb_id)}/Updates"
+                f"?_nPage={page}&_nPerpage=50"
+            )
+        except urllib.error.HTTPError as err:
+            if err.code == 404:
+                break
+            raise
+        if not isinstance(data, dict):
+            break
+        page_records = data.get("_aRecords", [])
+        if not isinstance(page_records, list) or not page_records:
+            break
+        records.extend(entry for entry in page_records if isinstance(entry, dict))
+        metadata = data.get("_aMetadata", {})
+        if isinstance(metadata, dict):
+            if metadata.get("_bIsComplete"):
+                break
+            total = metadata.get("_nRecordCount")
+            if isinstance(total, int) and len(records) >= total:
+                break
+    return records
+
+
+def select_gamebanana_updates(
+    records: list[dict[str, Any]], old_version: str, new_version: str
+) -> list[dict[str, Any]]:
+    old_tuple = parse_version(old_version)
+    new_tuple = parse_version(new_version)
+    matched: list[dict[str, Any]] = []
+    visible: list[dict[str, Any]] = []
+    for record in records:
+        if record.get("_bIsTrashed") or record.get("_bIsPrivate"):
+            continue
+        visible.append(record)
+        raw_version = str(record.get("_sVersion", "")).strip()
+        version_tuple = parse_version(raw_version) if raw_version else ()
+        if not version_tuple:
+            continue
+        if version_tuple == new_tuple or old_tuple < version_tuple <= new_tuple:
+            matched.append(record)
+    if matched:
+        return matched
+    # 更新记录没写版本号时，退回最新一条可见记录
+    if visible:
+        latest = visible[0]
+        if not str(latest.get("_sVersion", "")).strip():
+            return [latest]
+    return []
+
+
+_CATEGORY_EMOJI = {
+    "bugfix": "🐛",
+    "addition": "✨",
+    "improvement": "⬆️",
+    "tweak": "🔧",
+    "removal": "🗑️",
+    "adjustment": "⚙️",
+}
+
+
+def html_to_markdown_text(raw: str) -> str:
+    if not raw:
+        return ""
+    text = str(raw)
+    text = re.sub(r"(?i)<br\s*/?>", "\n", text)
+    text = re.sub(r"(?i)<li[^>]*>", "- ", text)
+    text = re.sub(r"(?i)</li\s*>", "\n", text)
+    text = re.sub(r"(?i)</p\s*>", "\n\n", text)
+    text = re.sub(r"(?i)<p[^>]*>", "", text)
+    text = re.sub(r"(?i)</(div|h[1-6]|ul|ol|blockquote)\s*>", "\n\n", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = html.unescape(text).replace("\xa0", " ")
+    lines = [line.strip() for line in text.splitlines()]
+    result: list[str] = []
+    for line in lines:
+        if line == "" and result and result[-1] == "":
+            continue
+        result.append(line)
+    return "\n".join(result).strip()
+
+
+def format_gamebanana_update(record: dict[str, Any]) -> str:
+    lines: list[str] = []
+    title = str(record.get("_sName") or "").strip()
+    version = str(record.get("_sVersion") or "").strip()
+    heading_parts: list[str] = []
+    if version:
+        heading_parts.append(f"`{version}`")
+    if title:
+        heading_parts.append(title)
+    if heading_parts:
+        lines.append("### " + " — ".join(heading_parts))
+        lines.append("")
+
+    meta_parts: list[str] = []
+    timestamp = record.get("_tsDateAdded")
+    if isinstance(timestamp, (int, float)) and timestamp > 0:
+        try:
+            date_text = datetime.fromtimestamp(timestamp, tz=timezone.utc).strftime("%Y-%m-%d")
+            meta_parts.append(f"发布日期：{date_text}")
+        except (OverflowError, OSError, ValueError):
+            pass
+    profile_url = str(record.get("_sProfileUrl") or "").strip()
+    if profile_url:
+        meta_parts.append(f"[查看原更新]({profile_url})")
+    if meta_parts:
+        lines.append(" · ".join(meta_parts))
+        lines.append("")
+
+    body_text = html_to_markdown_text(str(record.get("_sText") or ""))
+    if body_text:
+        lines.append(body_text)
+        lines.append("")
+
+    changelog = record.get("_aChangeLog")
+    if isinstance(changelog, list) and changelog:
+        grouped: dict[str, list[str]] = {}
+        for entry in changelog:
+            if not isinstance(entry, dict):
+                continue
+            text = str(entry.get("text") or "").strip()
+            if not text:
+                continue
+            category = str(entry.get("cat") or "").strip() or "其他"
+            grouped.setdefault(category, []).append(text)
+        for category, items in grouped.items():
+            emoji = _CATEGORY_EMOJI.get(category.lower(), "📌")
+            lines.append(f"**{emoji} {category}**")
+            lines.append("")
+            for item in items:
+                item_lines = item.splitlines() or [item]
+                lines.append(f"- {item_lines[0]}")
+                for continuation in item_lines[1:]:
+                    lines.append(f"  {continuation}")
+            lines.append("")
+
+    return "\n".join(lines).strip()
 
 
 def pick_latest_gb_file(
@@ -615,7 +762,24 @@ def compare_component(
             description = str(entry.get("_sDescription") or "").strip()
             if description and description not in descriptions:
                 descriptions.append(description)
-        changelog = "\n\n".join(descriptions)
+        try:
+            update_records = fetch_gamebanana_updates(gb_id)
+        except Exception as err:  # noqa: BLE001
+            update_records = []
+            warnings.append(f"获取 GameBanana 更新日志失败，已回退到文件说明: {err}")
+        selected_updates = select_gamebanana_updates(
+            update_records, old_version, new_version
+        )
+        formatted_updates: list[str] = []
+        for record in selected_updates:
+            formatted = format_gamebanana_update(record)
+            if formatted and formatted not in formatted_updates:
+                formatted_updates.append(formatted)
+        changelog = (
+            "\n\n---\n\n".join(formatted_updates)
+            if formatted_updates
+            else "\n\n".join(descriptions)
+        )
 
         for index, (req_name, _dest_list) in enumerate(files_map.items()):
             old_entry = pick_gb_file_for_version(files, req_name, old_version)
@@ -688,33 +852,35 @@ def render_pr_body(
             MAX_CHANGELOG_CHARS,
             "\n\n> （更新日志过长，已截断）",
         )
-        parts.append("## 📝 更新日志")
+        parts.append("<details>")
+        parts.append("<summary>📝 更新日志</summary>")
         parts.append("")
         parts.append(log_text)
         parts.append("")
+        parts.append("</details>")
+        parts.append("")
 
     if collector.has_changes():
-        parts.append("## 🗂️ 文件差异")
-        parts.append("")
+        diff_parts: list[str] = []
 
         def add_path_section(title: str, paths: list[str]) -> None:
             if not paths:
                 return
-            parts.append(f"### {title}（{len(paths)}）")
-            parts.append("")
+            diff_parts.append(f"### {title}（{len(paths)}）")
+            diff_parts.append("")
             for path in paths[:MAX_PATHS_PER_SECTION]:
-                parts.append(f"- `{path}`")
+                diff_parts.append(f"- `{path}`")
             if len(paths) > MAX_PATHS_PER_SECTION:
-                parts.append(f"- ... 其余 {len(paths) - MAX_PATHS_PER_SECTION} 个文件已省略")
-            parts.append("")
+                diff_parts.append(f"- ... 其余 {len(paths) - MAX_PATHS_PER_SECTION} 个文件已省略")
+            diff_parts.append("")
 
         add_path_section("🆕 新增文件", collector.added)
         add_path_section("🗑️ 删除文件", collector.removed)
         add_path_section("⚙️ 修改的文件（二进制/非文本，仅列路径）", collector.binary_changed)
 
         if collector.text_diffs:
-            parts.append(f"### 🔍 文本文件差异（{len(collector.text_diffs)}）")
-            parts.append("")
+            diff_parts.append(f"### 🔍 文本文件差异（{len(collector.text_diffs)}）")
+            diff_parts.append("")
             budget = MAX_TOTAL_DIFF_CHARS
             for entry in collector.text_diffs:
                 path = entry["path"]
@@ -725,7 +891,7 @@ def render_pr_body(
                     f"\n... (差异过长，已截断，原长 {len(full_diff)} 字符)",
                 )
                 if budget <= 0:
-                    parts.append(f"- `{path}`（因正文长度限制未展开差异）")
+                    diff_parts.append(f"- `{path}`（因正文长度限制未展开差异）")
                     continue
                 if len(diff) > budget:
                     diff = truncate_text(diff, budget, "\n... (因正文长度限制已截断)")
@@ -735,12 +901,23 @@ def render_pr_body(
                 fence = "````"
                 while fence in diff:
                     fence += "`"
-                parts.append(f"#### `{path}`")
-                parts.append("")
-                parts.append(f"{fence}diff")
-                parts.append(diff)
-                parts.append(fence)
-                parts.append("")
+                diff_parts.append(f"#### `{path}`")
+                diff_parts.append("")
+                diff_parts.append(f"{fence}diff")
+                diff_parts.append(diff)
+                diff_parts.append(fence)
+                diff_parts.append("")
+
+        parts.append("<details>")
+        parts.append(
+            f"<summary>🗂️ 文件差异（🆕 {len(collector.added)} · "
+            f"🗑️ {len(collector.removed)} · ⚙️ {len(collector.binary_changed)} · "
+            f"🔍 {len(collector.text_diffs)}）</summary>"
+        )
+        parts.append("")
+        parts.extend(diff_parts)
+        parts.append("</details>")
+        parts.append("")
 
     if warnings:
         parts.append("> ⚠️ 差异比对提示：")
